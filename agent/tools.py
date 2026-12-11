@@ -9,13 +9,12 @@ Each tool is safe to call many times.
 from __future__ import annotations
 
 import time
-from datetime import date
-from pathlib import Path
 from typing import Any
 
 import arxiv
 
 from agent.config import load_config
+from agent.digest import write_digest
 from agent.llm import chat_stream
 from agent.memory import check_seen, mark_seen_many
 from agent.prompts import SUMMARIZE_SYSTEM, summarize_user
@@ -263,35 +262,13 @@ def save_digest() -> dict[str, Any]:
         }
 
     cfg = load_config()
-    today = date.today().isoformat()
-    digest_dir = Path(cfg["digest_dir"])
-    digest_dir.mkdir(parents=True, exist_ok=True)
-    out_path = digest_dir / f"{today}.md"
-
-    lines: list[str] = []
-    lines.append(f"# arXiv Digest — {today}")
-    lines.append("")
-    lines.append(f"{len(papers)} new papers.")
-    lines.append("")
-
-    for p in papers:
-        lines.append(f"## {p['title']}")
-        lines.append("")
-        lines.append(f"- URL: {p['url']}")
-        lines.append(f"- Published: {p['published']}")
-        lines.append("")
-        lines.append(p["summary"])
-        lines.append("")
-        lines.append("---")
-        lines.append("")
 
     try:
-        out_path.write_text("\n".join(lines), encoding="utf-8")
+        result = write_digest(papers, cfg["digest_dir"])
     except Exception as e:
         return {
             "error": f"Failed to write digest: {type(e).__name__}: {e}",
             "count": 0,
-            "path": str(out_path),
         }
 
     try:
@@ -299,10 +276,10 @@ def save_digest() -> dict[str, Any]:
     except Exception as e:
         return {
             "error": f"Digest written, but failed to commit seen state: {type(e).__name__}: {e}",
-            "count": len(papers),
-            "path": str(out_path),
+            "count": result.get("count", len(papers)),
+            "path": result.get("path"),
         }
 
     reset_run()
 
-    return {"path": str(out_path), "count": len(papers)}
+    return result

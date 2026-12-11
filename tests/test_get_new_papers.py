@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -89,10 +88,10 @@ def test_digest_write_failure_does_not_commit_seen_state(
 ) -> None:
     _use_config(monkeypatch, config)
 
-    def fail_write(self: Path, *_args: Any, **_kwargs: Any) -> int:
+    def fail_write(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
         raise OSError("disk full")
 
-    monkeypatch.setattr(Path, "write_text", fail_write)
+    monkeypatch.setattr(tools, "write_digest", fail_write)
 
     tools.get_new_papers("agents", max_results=1)
     result = tools.save_digest()
