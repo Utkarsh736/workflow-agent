@@ -6,12 +6,23 @@ Each tool returns structured data.
 Each tool is safe to call many times.
 """
 
+from __future__ import annotations
+
 import time
-import arxiv
+from datetime import date
+from pathlib import Path
 from typing import Any
 
+import arxiv
+
+from agent.config import load_config
+from agent.llm import chat_stream
+from agent.memory import check_seen, mark_seen_many
+from agent.prompts import SUMMARIZE_SYSTEM, summarize_user
+from agent.sessions import add_papers, get_papers, has_paper, reset_run
 
 # --- Safety layer: rate limiter ---
+
 
 class ArxivRateLimiter:
     """
@@ -44,7 +55,8 @@ _limiter = ArxivRateLimiter(min_interval_seconds=3.0)
 
 # --- Safety layer: retry with backoff ---
 
-def _retry_with_backoff(func, max_retries: int = 3):
+
+def _retry_with_backoff(func: Any, max_retries: int = 3) -> Any:
     """
     Call func. On HTTP 429, wait and retry.
 
@@ -67,6 +79,7 @@ def _retry_with_backoff(func, max_retries: int = 3):
 
 # --- Tool 1: search_arxiv ---
 
+
 def search_arxiv(topic: str, max_results: int = 5) -> list[dict[str, Any]]:
     """
     Search arXiv for recent papers on a topic.
@@ -83,7 +96,7 @@ def search_arxiv(topic: str, max_results: int = 5) -> list[dict[str, Any]]:
 
     query = f"cat:cs.AI AND {topic}"
 
-    def _do_search():
+    def _do_search() -> list[dict[str, Any]]:
         search = arxiv.Search(
             query=query,
             max_results=max_results,
@@ -92,23 +105,22 @@ def search_arxiv(topic: str, max_results: int = 5) -> list[dict[str, Any]]:
         client = arxiv.Client()
         results = []
         for paper in client.results(search):
-            results.append({
-                "id": paper.entry_id.split("/")[-1],
-                "title": paper.title.strip(),
-                "abstract": paper.summary.strip()[:800],
-                "published": str(paper.published.date()),
-                "url": paper.entry_id,
-                "authors": [a.name for a in paper.authors],
-            })
+            results.append(
+                {
+                    "id": paper.entry_id.split("/")[-1],
+                    "title": paper.title.strip(),
+                    "abstract": paper.summary.strip()[:800],
+                    "published": str(paper.published.date()),
+                    "url": paper.entry_id,
+                    "authors": [a.name for a in paper.authors],
+                }
+            )
         return results
 
     return _retry_with_backoff(_do_search)
 
 
 # --- Tool 2: summarize_paper ---
-
-from agent.llm import chat, chat_stream
-from agent.prompts import SUMMARIZE_SYSTEM, summarize_user
 
 
 def summarize_paper(
@@ -135,8 +147,11 @@ def summarize_paper(
         max_tokens=max_tokens,
         reasoning_effort=reasoning_effort,
     )
+    summary = result.text.strip()
+    if not summary:
+        raise RuntimeError("LLM returned an empty summary")
     return {
-        "summary": result.text,
+        "summary": summary,
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
         "total_tokens": result.total_tokens,
@@ -146,24 +161,6 @@ def summarize_paper(
 
 # --- Agent-facing tools ---
 
-from datetime import date
-from pathlib import Path
-
-from agent.sessions import add_papers, get_papers, reset_run
-from agent.config import load_config
-from agent.memory import check_seen, mark_seen
-
-
-_CONFIG_CACHE: dict | None = None
-
-
-def _config() -> dict:
-    """Load config once and cache it."""
-    global _CONFIG_CACHE
-    if _CONFIG_CACHE is None:
-        _CONFIG_CACHE = load_config()
-    return _CONFIG_CACHE
-
 
 def get_new_papers(topic: str, max_results: int = 5) -> dict[str, Any]:
     """
@@ -172,28 +169,67 @@ def get_new_papers(topic: str, max_results: int = 5) -> dict[str, Any]:
     Search arXiv for a topic. Filter seen papers.
     Summarize each new paper. Append to the current run.
     Return a small summary (count and titles).
+
+    A failure on one paper is reported in ``errors`` and does not
+    discard the papers that were summarized successfully.
     """
-    cfg = _config()
+    cfg = load_config()
     db_path = cfg["db_path"]
 
-    papers = search_arxiv(topic, max_results=max_results)
+    try:
+        papers = search_arxiv(topic, max_results=max_results)
+    except Exception as e:
+        return {
+            "topic": topic,
+            "new_in_this_call": 0,
+            "run_total": len(get_papers()),
+            "titles": [],
+            "errors": [
+                {
+                    "stage": "search",
+                    "error": f"{type(e).__name__}: {e}",
+                }
+            ],
+        }
 
-    new_papers: list[dict] = []
+    new_papers: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    skipped_seen = 0
+    skipped_in_run = 0
+
     for paper in papers:
         if check_seen(paper["id"], db_path=db_path):
+            skipped_seen += 1
             continue
 
-        result = summarize_paper(
-            title=paper["title"],
-            abstract=paper["abstract"],
-            model=cfg["llm_model"],
-            max_tokens=cfg["llm_max_tokens"],
-            temperature=cfg["llm_temperature"],
-        )
-        paper["summary"] = result["summary"]
-        paper["tokens"] = result["total_tokens"]
+        if has_paper(paper["id"]):
+            skipped_in_run += 1
+            continue
 
-        mark_seen(paper["id"], paper["title"], db_path=db_path)
+        try:
+            result = summarize_paper(
+                title=paper["title"],
+                abstract=paper["abstract"],
+                model=cfg["llm_model"],
+                max_tokens=cfg["llm_max_tokens"],
+                temperature=cfg["llm_temperature"],
+            )
+            summary = str(result.get("summary") or "").strip()
+            if not summary:
+                raise RuntimeError("LLM returned an empty summary")
+        except Exception as e:
+            errors.append(
+                {
+                    "stage": "summarize",
+                    "id": paper.get("id"),
+                    "title": paper.get("title"),
+                    "error": f"{type(e).__name__}: {e}",
+                }
+            )
+            continue
+
+        paper["summary"] = summary
+        paper["tokens"] = result.get("total_tokens", 0)
         new_papers.append(paper)
 
     total = add_papers(new_papers)
@@ -203,6 +239,9 @@ def get_new_papers(topic: str, max_results: int = 5) -> dict[str, Any]:
         "new_in_this_call": len(new_papers),
         "run_total": total,
         "titles": [p["title"] for p in new_papers],
+        "skipped_seen": skipped_seen,
+        "skipped_in_run": skipped_in_run,
+        "errors": errors,
     }
 
 
@@ -211,6 +250,10 @@ def save_digest() -> dict[str, Any]:
     Agent-facing tool.
 
     Write a Markdown digest for all papers collected in the current run.
+
+    Seen state is committed only after the digest file has been written
+    successfully. If the write fails, the papers stay in the run and can
+    be retried.
     """
     papers = get_papers()
     if not papers:
@@ -219,7 +262,7 @@ def save_digest() -> dict[str, Any]:
             "reason": "No new papers in this run. Nothing to save.",
         }
 
-    cfg = _config()
+    cfg = load_config()
     today = date.today().isoformat()
     digest_dir = Path(cfg["digest_dir"])
     digest_dir.mkdir(parents=True, exist_ok=True)
@@ -242,6 +285,24 @@ def save_digest() -> dict[str, Any]:
         lines.append("---")
         lines.append("")
 
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    try:
+        out_path.write_text("\n".join(lines), encoding="utf-8")
+    except Exception as e:
+        return {
+            "error": f"Failed to write digest: {type(e).__name__}: {e}",
+            "count": 0,
+            "path": str(out_path),
+        }
+
+    try:
+        mark_seen_many(papers, db_path=cfg["db_path"])
+    except Exception as e:
+        return {
+            "error": f"Digest written, but failed to commit seen state: {type(e).__name__}: {e}",
+            "count": len(papers),
+            "path": str(out_path),
+        }
+
+    reset_run()
 
     return {"path": str(out_path), "count": len(papers)}

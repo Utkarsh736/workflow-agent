@@ -11,15 +11,19 @@ and override them for one run.
 """
 
 import argparse
-import yaml
 from pathlib import Path
 
+import yaml
 
 DEFAULTS = {
     "topics": ["agents"],
     "max_results_per_topic": 5,
     "digest_dir": "digest",
     "db_path": "data/memory.db",
+    "llm_model": "qwen/qwen3.8-27b",
+    "llm_max_tokens": 300,
+    "llm_temperature": 0.2,
+    "agent_max_tokens": 1024,
 }
 
 

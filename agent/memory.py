@@ -3,11 +3,24 @@ SQLite memory for the agent.
 
 We store papers the agent has already shown the user.
 This prevents repeated results across runs.
+
+Seen state is only written after a digest has been written successfully.
 """
 
+from __future__ import annotations
+
+import re
 import sqlite3
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+
+_VERSION_SUFFIX = re.compile(r"v\d+$")
+
+
+def utc_today() -> str:
+    """Return the current UTC date as YYYY-MM-DD."""
+    return datetime.now(UTC).date().isoformat()
 
 
 def strip_version(arxiv_id: str) -> str:
@@ -17,7 +30,7 @@ def strip_version(arxiv_id: str) -> str:
     Example: "2610.03715v1" -> "2610.03715"
     Example: "cs.AI/0601001v2" -> "cs.AI/0601001"
     """
-    return arxiv_id.rsplit("v", 1)[0]
+    return _VERSION_SUFFIX.sub("", arxiv_id.strip())
 
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
@@ -68,17 +81,42 @@ def mark_seen(
     INSERT OR IGNORE keeps the original first_seen date
     if the row already exists.
     """
-    clean_id = strip_version(arxiv_id)
+    mark_seen_many([{"id": arxiv_id, "title": title}], db_path=db_path)
+
+
+def mark_seen_many(
+    papers: list[dict[str, Any]],
+    db_path: str = "data/memory.db",
+) -> int:
+    """
+    Store several papers as seen in one transaction.
+
+    Returns the number of papers passed in. If anything fails, the
+    transaction is rolled back and no partial state is committed.
+    """
+    if not papers:
+        return 0
+
+    rows = [
+        (
+            strip_version(str(paper["id"])),
+            str(paper.get("title") or ""),
+            utc_today(),
+        )
+        for paper in papers
+    ]
+
     conn = _get_connection(db_path)
     try:
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO seen_papers (arxiv_id, title, first_seen)
-            VALUES (?, ?, ?)
-            """,
-            (clean_id, title, date.today().isoformat()),
-        )
-        conn.commit()
+        with conn:
+            conn.executemany(
+                """
+                INSERT OR IGNORE INTO seen_papers (arxiv_id, title, first_seen)
+                VALUES (?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
     finally:
         conn.close()
 
@@ -88,6 +126,6 @@ def count_seen(db_path: str = "data/memory.db") -> int:
     conn = _get_connection(db_path)
     try:
         cur = conn.execute("SELECT COUNT(*) FROM seen_papers")
-        return cur.fetchone()[0]
+        return int(cur.fetchone()[0])
     finally:
         conn.close()
