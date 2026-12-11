@@ -6,15 +6,17 @@ Usage:
 """
 
 import sys
+
 from dotenv import load_dotenv
-load_dotenv()
 
 from agent.loop import run_agent
 
 
-def main():
+def main() -> None:
+    load_dotenv()
+
     if len(sys.argv) < 2:
-        print("Usage: uv run run_agent.py \"<your request>\"")
+        print('Usage: uv run run_agent.py "<your request>"')
         sys.exit(1)
 
     user_message = " ".join(sys.argv[1:])

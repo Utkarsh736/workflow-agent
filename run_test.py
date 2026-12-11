@@ -6,14 +6,15 @@ For the real agent, use run_agent.py.
 """
 
 from dotenv import load_dotenv
-load_dotenv()
 
 from agent.config import load_config, parse_args
+from agent.memory import check_seen, count_seen, mark_seen
 from agent.tools import search_arxiv, summarize_paper
-from agent.memory import check_seen, mark_seen, count_seen
 
 
-def main():
+def main() -> None:
+    load_dotenv()
+
     args = parse_args()
     config = load_config(args)
 
@@ -38,7 +39,7 @@ def main():
                 continue
 
             print(f"  [new]  {paper['title']}")
-            print(f"         summarizing...")
+            print("         summarizing...")
 
             try:
                 result = summarize_paper(
@@ -62,7 +63,6 @@ def main():
                 db_path=config["db_path"],
             )
             new_papers.append(paper)
-
 
     print("-" * 60)
     print(f"New papers summarized: {len(new_papers)}")
