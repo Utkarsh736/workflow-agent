@@ -6,6 +6,15 @@ __pycache__/
 dist/
 build/
 
+# Tooling caches and reports
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
 # Environment
 .env
 
@@ -19,6 +28,10 @@ digest/*.md
 
 # Local data
 data/*.db
+data/traces/
+
+# Digest merge indexes
+digest/.digest-index/
 
 # Demo recordings that are large or regenerable
 demo/*.gif

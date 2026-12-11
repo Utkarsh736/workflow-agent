@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"
+      xmlns:arxiv="http://arxiv.org/schemas/atom"
+      xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <link href="http://arxiv.org/api/query?search_query=cat:cs.AI" rel="self" type="application/atom+xml"/>
+  <title type="html">ArXiv Query: search_query=cat:cs.AI</title>
+  <opensearch:totalResults>2</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <opensearch:itemsPerPage>2</opensearch:itemsPerPage>
+  <entry>
+    <id>http://arxiv.org/abs/2601.00001v1</id>
+    <updated>2026-01-02T00:00:00Z</updated>
+    <published>2026-01-01T00:00:00Z</published>
+    <title>A Fixture Paper about Agents</title>
+    <summary>
+      We present a deterministic fixture abstract. It exists so tests never
+      touch the live arXiv API. The abstract is deliberately long enough to be
+      useful for summary tests.
+    </summary>
+    <author>
+      <name>Ada Lovelace</name>
+      <arxiv:affiliation>Analytical Engine Lab</arxiv:affiliation>
+    </author>
+    <author>
+      <name>Alan Turing</name>
+    </author>
+    <link href="http://arxiv.org/abs/2601.00001v1" rel="alternate" type="text/html"/>
+    <link href="http://arxiv.org/pdf/2601.00001v1" rel="related" title="pdf" type="application/pdf"/>
+    <arxiv:primary_category term="cs.AI"/>
+    <category term="cs.AI"/>
+    <category term="cs.LG"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2601.00002v3</id>
+    <updated>2026-01-02T00:00:00Z</updated>
+    <published>2026-01-01T00:00:00Z</published>
+    <title>A Second Fixture Paper about Evaluations</title>
+    <summary>
+      A second deterministic abstract for testing deduplication and sorting.
+    </summary>
+    <author>
+      <name>Grace Hopper</name>
+    </author>
+    <link href="http://arxiv.org/abs/2601.00002v3" rel="alternate" type="text/html"/>
+    <arxiv:primary_category term="cs.AI"/>
+    <category term="cs.AI"/>
+  </entry>
+</feed>
