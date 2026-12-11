@@ -8,7 +8,7 @@ For the real agent, use run_agent.py.
 from dotenv import load_dotenv
 
 from agent.config import load_config, parse_args
-from agent.memory import check_seen, count_seen, mark_seen
+from agent.memory import check_seen, count_seen
 from agent.tools import search_arxiv, summarize_paper
 
 
@@ -56,18 +56,14 @@ def main() -> None:
             paper["summary"] = result["summary"]
             paper["tokens"] = result["total_tokens"]
             total_tokens += result["total_tokens"]
-
-            mark_seen(
-                paper["id"],
-                paper["title"],
-                db_path=config["db_path"],
-            )
             new_papers.append(paper)
 
+    # This script is a tool smoke test, not the agent. It deliberately does
+    # not write seen state: only save_digest() may commit papers.
     print("-" * 60)
     print(f"New papers summarized: {len(new_papers)}")
     print(f"Total tokens used: {total_tokens}")
-    print(f"Total in memory: {count_seen(config['db_path'])}")
+    print(f"Total in memory (unchanged): {count_seen(config['db_path'])}")
 
 
 if __name__ == "__main__":
