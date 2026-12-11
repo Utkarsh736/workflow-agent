@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 import arxiv
+import requests
 
 from agent.config import load_config
 from agent.digest import write_digest
@@ -50,6 +51,33 @@ class ArxivRateLimiter:
 # One shared limiter for the whole process.
 # This prevents parallel calls from different functions.
 _limiter = ArxivRateLimiter(min_interval_seconds=3.0)
+
+ARXIV_TIMEOUT_SECONDS = 30.0
+
+
+class _TimeoutSession(requests.Session):
+    """Requests session that always applies an explicit timeout."""
+
+    def send(
+        self,
+        request: requests.PreparedRequest,
+        **kwargs: Any,
+    ) -> requests.Response:
+        kwargs.setdefault("timeout", ARXIV_TIMEOUT_SECONDS)
+        return super().send(request, **kwargs)
+
+
+def _make_arxiv_client() -> arxiv.Client:
+    """
+    Build one arXiv client.
+
+    Retries happen in ``_retry_with_backoff`` above, so the client's own
+    retries are disabled. The client's sleep is disabled too: our shared
+    rate limiter is the only throttle. A timeout bounds every request.
+    """
+    client = arxiv.Client(page_size=100, delay_seconds=0.0, num_retries=0)
+    client._session = _TimeoutSession()
+    return client
 
 
 # --- Safety layer: retry with backoff ---
@@ -101,7 +129,7 @@ def search_arxiv(topic: str, max_results: int = 5) -> list[dict[str, Any]]:
             max_results=max_results,
             sort_by=arxiv.SortCriterion.SubmittedDate,
         )
-        client = arxiv.Client()
+        client = _make_arxiv_client()
         results = []
         for paper in client.results(search):
             results.append(

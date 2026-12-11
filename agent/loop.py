@@ -9,11 +9,10 @@ or when we hit MAX_TURNS.
 """
 
 import json
+
+from agent.llm import AssistantTurn, chat_with_tools
 from agent.sessions import reset_run
-
-from agent.llm import chat_with_tools, AssistantTurn
-from agent.tool_schemas import TOOLS, TOOL_REGISTRY
-
+from agent.tool_schemas import TOOL_REGISTRY, TOOLS
 
 MAX_TURNS = 10
 
@@ -63,23 +62,36 @@ def run_agent(user_message: str, model: str = "qwen/qwen3.8-27b") -> str:
 
         for call in turn_result.tool_calls:
             name = call["name"]
-            args = call["arguments"]
+            args = call.get("arguments")
+            parse_error = call.get("parse_error")
 
             print(f"[tool] {name}({args})")
 
-            fn = TOOL_REGISTRY.get(name)
-            if fn is None:
-                result = {"error": f"unknown tool: {name}"}
+            if parse_error:
+                result = {
+                    "error": (
+                        f"Invalid arguments for tool '{name}': {parse_error}. "
+                        "Arguments must be a JSON object."
+                    )
+                }
+            elif not isinstance(args, dict):
+                result = {"error": f"Invalid arguments for tool '{name}': expected a JSON object."}
             else:
-                try:
-                    result = fn(**args)
-                except Exception as e:
-                    result = {"error": f"{type(e).__name__}: {e}"}
+                fn = TOOL_REGISTRY.get(name)
+                if fn is None:
+                    result = {"error": f"unknown tool: {name}"}
+                else:
+                    try:
+                        result = fn(**args)
+                    except Exception as e:
+                        result = {"error": f"{type(e).__name__}: {e}"}
 
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call["id"],
-                "content": json.dumps(result),
-            })
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result),
+                }
+            )
 
     return f"Max turns ({MAX_TURNS}) reached. Stopping."

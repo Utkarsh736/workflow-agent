@@ -6,8 +6,10 @@ Write descriptions for a junior engineer.
 Bad descriptions cause bad tool choices.
 """
 
-from agent.tools import get_new_papers, save_digest
+from collections.abc import Callable
+from typing import Any
 
+from agent.tools import get_new_papers, save_digest
 
 GET_NEW_PAPERS_SCHEMA = {
     "type": "function",
@@ -60,7 +62,7 @@ SAVE_DIGEST_SCHEMA = {
 TOOLS = [GET_NEW_PAPERS_SCHEMA, SAVE_DIGEST_SCHEMA]
 
 
-TOOL_REGISTRY = {
+TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "get_new_papers": get_new_papers,
     "save_digest": save_digest,
 }
