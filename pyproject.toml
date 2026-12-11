@@ -1,7 +1,7 @@
 [project]
 name = "workflow-agent"
 version = "0.1.0"
-description = "Add your description here"
+description = "An arXiv research digest agent built with Groq tool calling"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
     "groq>=1.7.0",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.3",
+    "requests>=2.32.0",
 ]
 
 [dependency-groups]
