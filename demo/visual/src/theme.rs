@@ -42,12 +42,12 @@ pub static EASE_OUT: LazyLock<AnimationRuntime> =
 pub static EASE_OUT_SOFT: LazyLock<AnimationRuntime> =
     LazyLock::new(|| AnimationRuntime::new(0.9, &Easing::EaseOut));
 
-/// Scene cross-fades, matched to the scene overlap.
+/// Scene hand-off: the old scene clears first, then the new one draws in.
 pub static EASE_OUT_FAST: LazyLock<AnimationRuntime> =
-    LazyLock::new(|| AnimationRuntime::new(0.38, &Easing::EaseOut));
+    LazyLock::new(|| AnimationRuntime::new(0.2, &Easing::EaseOut));
 
 pub static EASE_IN_SCENE: LazyLock<AnimationRuntime> =
-    LazyLock::new(|| AnimationRuntime::new(0.38, &Easing::EaseIn));
+    LazyLock::new(|| AnimationRuntime::new(0.18, &Easing::EaseIn));
 
 /// Exits.
 pub static EASE_IN: LazyLock<AnimationRuntime> =
@@ -104,12 +104,12 @@ pub fn enter_soft(frame: &Frame, start: f32) -> f32 {
     animate(frame, start, 0.0, 1.0, &EASE_OUT_SOFT)
 }
 
-/// Scene fade-in, over the overlap window.
+/// Scene fade-in, after the outgoing scene has cleared.
 pub fn scene_in(frame: &Frame) -> f32 {
-    animate(frame, 0.0, 0.0, 1.0, &EASE_OUT_FAST)
+    animate(frame, 0.18, 0.0, 1.0, &EASE_OUT_FAST)
 }
 
-/// Scene fade-out, over the overlap window.
+/// Scene fade-out, at the start of the overlap window.
 pub fn scene_out(frame: &Frame, start: f32) -> f32 {
     animate(frame, start, 1.0, 0.0, &EASE_IN_SCENE)
 }

@@ -205,7 +205,7 @@ impl Scene for LoopScene {
                 <text x="960" y="909" text-anchor="middle" font-family={SANS} font-weight={W_SANS} font-size="28" fill={TERM_TEXT}>"10 papers saved to digest/2026-10-06.md"</text>
             </g>
 
-            <text x="150" y="970" font-family={SANS} font-weight={W_SANS} font-size="28" fill={MUTED} opacity={enter(&frame, 11.0)}>"Every tool result goes back into messages."</text>
+            <text x="150" y="970" font-family={SANS} font-weight={W_SANS} font-size="28" fill={MUTED} opacity={enter(&frame, 9.9)}>"Every tool result goes back into messages."</text>
         </g>)
     }
 }

@@ -1,44 +1,55 @@
-# workflow-agent
+# workflow-agent — visual walkthrough
 
-A 1920x1080 @ 30 fps video made with [fframes](https://github.com/dmtrKovalenko/fframes),
-rendered with the Skia (Vulkan) backend.
+A short, silent 16:9 explainer for the `workflow-agent` project, made with
+[fframes](https://github.com/dmtrKovalenko/fframes). Editorial visual language:
+warm paper, ink, one vermilion accent, a dotted grid, Instrument Serif for
+display, DM Sans for body copy and Space Mono for code.
 
-| file | what |
+1920×1080 at 30 fps, about 45 seconds, no audio: it is meant to autoplay in a
+README.
+
+| scene | what it says |
 | --- | --- |
-| `src/lib.rs` | the video: scenes, animation, audio map |
-| `src/main.rs` | the command line (`fframes::cli`) |
-| `build.rs` | lets the executable find the shared engine and Rust runtime |
-| `media/` | fonts, images and audio embedded into the binary |
+| Hook | papers keep arriving; the digest remembers what you have seen |
+| Digest | one command in, a real digest sheet out |
+| Loop | the model picks tools; the loop executes them and feeds results back |
+| Memory | process-local run state vs. persistent SQLite seen memory |
+| Run | the command to run it, then the wordmark |
 
-## Work on it
+Real content from `digest/2026-10-06.md` is used in the digest and memory
+scenes.
 
-Standalone projects enable incremental compilation for release builds. Use `--release`
-throughout editing so CPU rendering, scene code and GPU preparation keep release optimization.
-The first build warms the cache; subsequent edits reuse it. Keep Cargo features and the target
-directory consistent between checks. The profile uses 16 codegen units, the usual release
-count, instead of the larger incremental default. Existing workspace projects configure
-profiles in their workspace-root `Cargo.toml`.
-
-If a frame panics, rerun the command with `RUST_BACKTRACE=1` to see the functions on the
-stack. Release builds carry no debug info, which keeps the binaries small and the links short.
-
-On macOS and Linux with a dynamic C runtime, the default `dynamic-linking` feature lets
-Cargo reuse the linked fframes engine after a scene edit. For an executable you can move
-away from the build directory and Rust toolchain, build with
-`cargo build --release --no-default-features` to link the Rust libraries into the executable.
+## Preview
 
 ```sh
-cargo run --release -- timeline                      # scenes, duration, audio tracks
-cargo run --release -- frame 1s,50%,end              # PNGs into frames/ and the problems found in them
-cargo run --release -- strip DataScene -n 8        # contact sheet, writes strip.png
-cargo run --release -- onion "ProductScene@0..ProductScene@1.5s"  # motion trail of an entrance, writes onion.png
-cargo run --release -- inspect                       # missing media/fonts, clipped text, panics in any frame
-cargo run --release -- render DataScene --draft    # a part of the video, half resolution, fast preset
-cargo run --release -- audio analyze --waveform w.png  # loudness (LUFS), peaks, silence per scene
-cargo run --release -- render                        # the final video, writes out.mp4
-cargo run --release -- preview                       # real-time GPU window with sound (space, h/l, j/k, q)
+cargo run --release -- preview
 ```
 
-Times accept frames (`120`), seconds (`3.2s`), `m:ss`, percentages (`50%`), scenes (`DataScene`,
-`#1`) and offsets inside scenes (`DataScene@1.5s`, `@50%`, `@end`). Add `--json` to any
-command for machine-readable output.
+Space pauses, `h`/`l` step, `j`/`k` jump between scenes, `q` quits.
+
+## Check a change
+
+```sh
+cargo run --release -- timeline          # scenes, duration, frame ranges
+cargo run --release -- inspect           # missing fonts/media, clipped text, panics
+cargo run --release -- frame 3s,50%,end  # PNGs plus problems found in them
+cargo run --release -- strip Loop -n 12  # contact sheet of one scene
+```
+
+`inspect --pops` also reports one-frame pops, such as a cursor blink or a typed
+character. Those are expected.
+
+## Render
+
+```sh
+cargo run --release -- render            # writes out.mp4
+```
+
+## Build notes
+
+The video is silent, so `fframes_native_player` is built without its `audio`
+feature; that avoids needing ALSA headers.
+
+Linux builds need the ffmpeg development libraries the fframes encoder links
+against, including a compatible `libx264`. If the loader cannot find them, point
+the build at them with `LIBRARY_PATH` and run the binary with `LD_LIBRARY_PATH`.

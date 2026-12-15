@@ -22,7 +22,7 @@ pub const MARGIN: f32 = 150.0;
 
 pub const HOOK_SECONDS: f32 = 4.8;
 pub const DIGEST_SECONDS: f32 = 8.0;
-pub const LOOP_SECONDS: f32 = 15.5;
+pub const LOOP_SECONDS: f32 = 13.2;
 pub const MEMORY_SECONDS: f32 = 10.0;
 pub const RUN_SECONDS: f32 = 8.5;
 
